@@ -1,5 +1,8 @@
+// Path: src/App.tsx
+
 import React, { useState, useEffect } from 'react';
-import { INITIAL_SYNTH_STATE, SynthState } from './types';
+// [MODIFICATION: Imported LfoTarget/NoiseType for casting]
+import { INITIAL_SYNTH_STATE, SynthState, LfoTarget, NoiseType } from './types';
 import { audioEngine } from './services/audioEngine';
 import Knob from './components/Knob';
 import Slider from './components/Slider';
@@ -38,14 +41,20 @@ const App: React.FC = () => {
     setParams(prev => ({ ...prev, [section]: value }));
   };
 
-  const updateNestedParam = (section: 'tuning' | 'filter' | 'envelope' | 'delay', key: string, value: number) => {
+  const updateNestedParam = (section: 'tuning' | 'filter' | 'envelope' | 'delay' | 'lfo' | 'sourceMix' | 'noise', key: string, value: any) => {
     setParams(prev => ({
         ...prev,
         [section]: {
-            ...prev[section],
+            ...prev[section as any], // TS Cast to satisfy dynamic key
             [key]: value
         }
     }));
+  };
+
+  // [MODIFICATION: Trig Button Handler]
+  const handleTrig = (on: boolean) => {
+    if (on) audioEngine.triggerAttack('C3', 261.63, params);
+    else audioEngine.triggerRelease('C3', params);
   };
 
   return (
@@ -64,7 +73,7 @@ const App: React.FC = () => {
         <div className="h-16 flex items-center justify-between px-8 bg-black/20 border-b border-black/50">
            <div className="flex items-center gap-4">
               <h1 className="text-neutral-300 font-panel text-2xl tracking-[0.2em] uppercase drop-shadow-md">
-                 Phosphor <span className="text-green-500">Synth</span> <span className="text-xs align-top opacity-50">MK-1</span>
+                 Phosphor <span className="text-green-500">Lab</span> <span className="text-xs align-top opacity-50">MK-2</span>
               </h1>
            </div>
            
@@ -78,60 +87,85 @@ const App: React.FC = () => {
         {/* --- ZONE B: MAIN RACK --- */}
         <div className="flex-1 flex p-4 gap-4">
             
-            {/* Left Col: Source (VCO) */}
-            <div className="w-1/4 bg-neutral-800/50 rounded border border-neutral-700 p-4 flex flex-col gap-6 shadow-inner relative">
-                <h2 className="text-neutral-500 text-xs font-panel border-b border-neutral-600 pb-1 mb-2">V.C.O. Source</h2>
+            {/* Left Col: Source & Modulation */}
+            <div className="w-1/4 bg-neutral-800/50 rounded border border-neutral-700 p-4 flex flex-col gap-4 shadow-inner relative overflow-y-auto custom-scrollbar">
                 
-                {/* Waveform Selector */}
-                <div className="flex justify-center mb-4">
-                    <div className="grid grid-cols-2 gap-2">
+                {/* 1. OSCILLATOR SOURCE */}
+                <div className="border-b border-neutral-600 pb-4">
+                    <h2 className="text-neutral-500 text-xs font-panel mb-2">Signal Source</h2>
+                    
+                    {/* Waveforms */}
+                    <div className="grid grid-cols-4 gap-1 mb-4">
                         {['sine', 'triangle', 'square', 'sawtooth'].map((w) => (
                             <button
                                 key={w}
                                 onClick={() => updateParam('waveform', w as any)}
-                                className={`w-12 h-10 rounded border border-neutral-600 flex items-center justify-center shadow-md transition-all
+                                className={`h-8 rounded border border-neutral-600 flex items-center justify-center shadow-sm transition-all
                                     ${params.waveform === w ? 'bg-green-900/50 border-green-500 shadow-[0_0_8px_rgba(34,197,94,0.3)]' : 'bg-neutral-700'}
                                 `}
                             >
-                                {/* Icons */}
-                                {w === 'sine' && <svg width="20" height="10" className="stroke-current text-white"><path d="M0,5 Q5,0 10,5 T20,5" fill="none" strokeWidth="2"/></svg>}
-                                {w === 'square' && <svg width="20" height="10" className="stroke-current text-white"><path d="M0,10 L0,0 L10,0 L10,10 L20,10" fill="none" strokeWidth="2"/></svg>}
-                                {w === 'triangle' && <svg width="20" height="10" className="stroke-current text-white"><path d="M0,10 L10,0 L20,10" fill="none" strokeWidth="2"/></svg>}
-                                {w === 'sawtooth' && <svg width="20" height="10" className="stroke-current text-white"><path d="M0,10 L20,0 L20,10" fill="none" strokeWidth="2"/></svg>}
+                                {/* Icons (simplified for space) */}
+                                {w === 'sine' && <svg width="12" height="8" className="stroke-current text-white"><path d="M0,4 Q3,0 6,4 T12,4" fill="none" strokeWidth="1.5"/></svg>}
+                                {w === 'square' && <svg width="12" height="8" className="stroke-current text-white"><path d="M0,8 L0,0 L6,0 L6,8 L12,8" fill="none" strokeWidth="1.5"/></svg>}
+                                {w === 'triangle' && <svg width="12" height="8" className="stroke-current text-white"><path d="M0,8 L6,0 L12,8" fill="none" strokeWidth="1.5"/></svg>}
+                                {w === 'sawtooth' && <svg width="12" height="8" className="stroke-current text-white"><path d="M0,8 L12,0 L12,8" fill="none" strokeWidth="1.5"/></svg>}
                             </button>
                         ))}
                     </div>
+
+                    {/* Tuning */}
+                    <div className="flex justify-around mb-4">
+                        <Knob label="Coarse" value={params.tuning.coarse} min={-24} max={24} step={1} onChange={(v) => updateNestedParam('tuning', 'coarse', v)} showHelp={showHelp} size="sm" />
+                        <Knob label="Fine" value={params.tuning.fine} min={-50} max={50} step={1} size="sm" onChange={(v) => updateNestedParam('tuning', 'fine', v)} showHelp={showHelp} />
+                    </div>
                 </div>
 
-                <div className="flex justify-around">
-                    <Knob 
-                        label="Coarse" 
-                        value={params.tuning.coarse} 
-                        min={-12} max={12} step={1}
-                        onChange={(v) => updateNestedParam('tuning', 'coarse', v)}
-                        showHelp={showHelp}
-                        overlayNote="Changes pitch by semitones."
-                    />
-                    <Knob 
-                        label="Fine" 
-                        value={params.tuning.fine} 
-                        min={-50} max={50} step={1}
-                        size="sm"
-                        onChange={(v) => updateNestedParam('tuning', 'fine', v)}
-                        showHelp={showHelp}
-                        overlayNote="Fine tune pitch."
-                    />
+                {/* 2. MIXER (VCO + NOISE) */}
+                <div className="border-b border-neutral-600 pb-4">
+                    <h2 className="text-neutral-500 text-xs font-panel mb-2">Mixer</h2>
+                    <div className="flex justify-between items-end">
+                        <Slider label="VCO" value={params.sourceMix.oscVolume} onChange={(v) => updateNestedParam('sourceMix', 'oscVolume', v)} showHelp={showHelp} overlayNote="Oscillator Level" />
+                        <Slider label="NOISE" value={params.sourceMix.noiseVolume} onChange={(v) => updateNestedParam('sourceMix', 'noiseVolume', v)} showHelp={showHelp} overlayNote="Noise Generator Level" />
+                        
+                        {/* Noise Color Switch */}
+                        <div className="flex flex-col gap-2 items-center pb-2">
+                             <span className="text-[8px] text-neutral-500 font-panel">COLOR</span>
+                             <button onClick={() => updateNestedParam('noise', 'type', 'white')} className={`text-[9px] w-10 ${params.noise.type === 'white' ? 'text-green-400 font-bold' : 'text-neutral-600'}`}>WHITE</button>
+                             <button onClick={() => updateNestedParam('noise', 'type', 'pink')} className={`text-[9px] w-10 ${params.noise.type === 'pink' ? 'text-green-400 font-bold' : 'text-neutral-600'}`}>PINK</button>
+                        </div>
+                    </div>
                 </div>
 
-                 <div className="mt-auto border-t border-neutral-700 pt-4 flex justify-center">
-                    <Switch 
-                        label="VINTAGE" 
-                        isOn={params.isVintageMode} 
-                        onToggle={() => updateParam('isVintageMode', !params.isVintageMode)}
-                        variant="toggle"
-                    />
-                    {showHelp && <div className="absolute bottom-4 left-16 text-[10px] bg-yellow-200 text-black p-1 -rotate-6 shadow">Adds instability</div>}
-                 </div>
+                {/* 3. LFO MODULATOR */}
+                <div className="flex-1">
+                    <h2 className="text-neutral-500 text-xs font-panel mb-2 flex justify-between">
+                        <span>L.F.O.</span>
+                        {/* LED Rate Indicator */}
+                        <div className="w-2 h-2 rounded-full bg-green-500 animate-pulse" style={{ animationDuration: `${1/params.lfo.frequency}s` }}></div>
+                    </h2>
+                    
+                    <div className="flex flex-wrap gap-4 justify-center">
+                        <Knob label="Rate" value={params.lfo.frequency} min={0.1} max={20} step={0.1} onChange={(v) => updateNestedParam('lfo', 'frequency', v)} showHelp={showHelp} size="sm" unit="Hz" />
+                        <Knob label="Depth" value={params.lfo.depth} min={0} max={1} onChange={(v) => updateNestedParam('lfo', 'depth', v)} showHelp={showHelp} size="sm" />
+                    </div>
+
+                    <div className="mt-4 flex flex-col gap-2">
+                         <span className="text-[8px] text-neutral-500 font-panel text-center">TARGET</span>
+                         <div className="flex justify-center gap-1">
+                            {['off', 'pitch', 'cutoff'].map((t) => (
+                                <button
+                                    key={t}
+                                    onClick={() => updateNestedParam('lfo', 'target', t)}
+                                    className={`px-2 py-1 text-[9px] border border-neutral-600 rounded uppercase
+                                        ${params.lfo.target === t ? 'bg-green-900 text-green-400 border-green-500' : 'bg-neutral-800 text-neutral-500'}
+                                    `}
+                                >
+                                    {t}
+                                </button>
+                            ))}
+                         </div>
+                    </div>
+                </div>
             </div>
 
             {/* Middle Col: Scope & Filter */}
@@ -208,14 +242,44 @@ const App: React.FC = () => {
                  {/* Tape Deck */}
                  <TapeDeck />
 
-                 <div className="mt-auto pt-4 border-t border-neutral-600 flex justify-center">
+                 <div className="mt-auto pt-4 border-t border-neutral-600 flex justify-center flex-col gap-4 items-center">
+                    <Switch 
+                        label="VINTAGE" 
+                        isOn={params.isVintageMode} 
+                        onToggle={() => updateParam('isVintageMode', !params.isVintageMode)}
+                        variant="toggle"
+                    />
                     <Knob label="Master" value={params.masterVolume} min={0} max={1} onChange={(v) => updateParam('masterVolume', v)} showHelp={showHelp} size="md" />
                  </div>
             </div>
         </div>
 
-        {/* --- ZONE C: KEYBOARD --- */}
-        <Keyboard params={params} />
+        {/* --- ZONE C: KEYBOARD & TRIGGERS --- */}
+        <div className="relative">
+             <Keyboard params={params} />
+             
+             {/* [MODIFICATION: Added Drone/Trig Controls Overlay] */}
+             <div className="absolute top-0 right-0 h-full w-48 bg-neutral-800 border-l border-neutral-600 p-2 flex items-center justify-around shadow-[-10px_0_20px_rgba(0,0,0,0.5)] z-20">
+                <Switch 
+                    label="DRONE" 
+                    isOn={params.isDroneMode} 
+                    onToggle={() => updateParam('isDroneMode', !params.isDroneMode)} 
+                    variant="toggle" 
+                />
+                
+                <div className="flex flex-col items-center gap-2">
+                     <span className="text-neutral-500 font-panel text-[9px]">TRIG</span>
+                     <button 
+                        onMouseDown={() => handleTrig(true)}
+                        onMouseUp={() => handleTrig(false)}
+                        onMouseLeave={() => handleTrig(false)}
+                        className="w-12 h-12 bg-red-800 rounded-full border-4 border-red-950 shadow-lg active:scale-95 active:shadow-inner active:bg-red-700 flex items-center justify-center"
+                     >
+                        <div className="w-8 h-8 rounded-full border border-red-500/20 bg-gradient-to-br from-red-600 to-red-900"></div>
+                     </button>
+                </div>
+             </div>
+        </div>
 
       </div>
       
