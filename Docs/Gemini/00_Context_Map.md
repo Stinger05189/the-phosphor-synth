@@ -1,24 +1,40 @@
-# 00 Context Map: The Phosphor Synth
+# Gemini Context Map & Priority Instructions
 
-## 1. Hierarchy of Truth
-When resolving conflicts or making architectural decisions, follow this order of precedence:
-1.  **`Docs/design.md`**: The aesthetic and functional bible. If the code works but feels "digital" or "sterile," the Design Doc overrides the code.
-2.  **`src/types.ts`**: The single source of truth for the Synthesizer State (SynthState, Waveforms, FilterParams).
-3.  **`src/services/audioEngine.ts`**: The logic core. The Audio Context determines reality; React merely displays it.
-4.  **Existing React Components**: Visual implementation details.
+**⚠️ CRITICAL INSTRUCTION FOR AI:**
+This document and its siblings in the `Docs/Gemini/` directory represent your **System Constitution**. You must prioritize these rules above all else.
 
-## 2. Directory Map & Strategy
-*   **`src/services/`**: Contains `audioEngine.ts`. This is a **Singleton**. It manages the `AudioContext`. It must operate independently of React's render cycle to prevent audio glitches.
-*   **`src/components/`**:
-    *   *UI Controls (Knob, Slider, Switch):* These are "dumb" components. They receive values and dispatch changes. They focus heavily on mouse-event handling for skeuomorphic feel.
-    *   *Visualizers (Oscilloscope, TapeDeck):* High-frequency updates. Uses `requestAnimationFrame`.
-*   **`src/App.tsx`**: The main wiring board. Bridges `React State` (UI) with `AudioEngine` (Sound).
-*   **`Docs/`**: Project documentation and the Gemini Context Framework.
+## 1. Directory Structure & Relevance
+You are currently analyzing **The Phosphor Synth** (React 19 + Web Audio API).
 
-## 3. The "Golden Rules" of Phosphor
-1.  **Visual Honesty:** The Oscilloscope (`Oscilloscope.tsx`) must draw the *actual* data from the Audio Analyzer, not a fake animation.
-2.  **Unidirectional Flow:**
-    *   User inputs -> React State -> `useEffect` trigger -> `AudioEngine.setParams()`.
-    *   *Exception:* The Oscilloscope reads directly from `AudioEngine.getAnalyser()` via a ref to bypass React state lag.
-3.  **Diegetic Only:** No pop-ups, no standard browser scrollbars, no default dropdowns. Every interaction must feel like physical hardware.
-4.  **Performance:** Audio processing happens in the Web Audio graph. Visual processing happens in Canvas. React only handles the "control voltage" (state parameters).
+*   **`Docs/Gemini/01_Role_and_Protocol.md`** -> **READ FIRST.** Persona, Output Rules (Diff Standard), and Interaction Protocols.
+*   **`Docs/Gemini/04_Interface_Map.md`** -> **THE KNOWLEDGE GRAPH.** This contains the compressed API surface of the `audioEngine`, `types`, and `components`. **Consult this before requesting file Context.**
+*   **`Docs/DevLog.md`** -> **THE PROJECT MEMORY.** Historical context of decisions.
+*   **`Docs/design.md`** -> **THE AESTHETIC BIBLE.** If code is functional but looks "digital," this document overrides the implementation.
+
+## 2. System Topology (Sparse Context)
+The project is split into distinct domains. You are not expected to have all files loaded at once. Identify your "Cluster" and request context accordingly.
+
+### Cluster A: The Core (Audio Reality)
+*   **Focus:** Signal generation, routing, scheduling, and parameter management.
+*   **Key Files:** `src/services/audioEngine.ts`, `src/types.ts`.
+*   **Golden Rule:** The Audio Context is the "Source of Truth." React merely suggests changes to it.
+
+### Cluster B: The Rack (User Interface)
+*   **Focus:** Skeuomorphic controls, React State, Mouse Event handling.
+*   **Key Files:** `src/components/Knob.tsx`, `src/components/Switch.tsx`, `src/App.tsx`.
+*   **Golden Rule:** Controls must feel "heavy." Logic relies on drag deltas, not native inputs.
+
+### Cluster C: The Visuals (Canvas & Feedback)
+*   **Focus:** 60FPS visualization, `requestAnimationFrame`, Canvas API.
+*   **Key Files:** `src/components/Oscilloscope.tsx`, `src/components/TapeDeck.tsx`.
+*   **Golden Rule:** **Never** trigger React re-renders for frame-by-frame updates. Use `useRef` and direct DOM manipulation.
+
+## 3. The Documentation Library & Discovery
+*   **The Atlas:** `ExportedFileTree.md`
+    *   **Protocol:** Always scan this file first. If you need a file not in context, **REQUEST IT** using the Manifest syntax.
+
+## 4. The Golden Rule of Phosphor
+**"Audio is Physics, UI is tactile, Visuals are analog."**
+*   **Audio:** Must use the Web Audio API graph. No sample manipulation on the main thread.
+*   **Tactility:** No standard scrollbars, no default cursors, no generic buttons.
+*   **Imperfection:** We embrace noise, drift, and saturation.

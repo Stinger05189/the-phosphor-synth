@@ -1,27 +1,26 @@
-# 02 Coding Standard: Phosphor Synth
+## 1. Object Management & Performance
+*   **Audio Rate Rule:** Data that updates frequently (>10Hz) **MUST NOT** be kept in React State.
+    *   *Bad:* `const [analyzerData, setAnalyzerData] = useState(...)` inside a loop.
+    *   *Good:* Use `useRef()` for data and `requestAnimationFrame` to draw directly to Canvas.
+*   **Singleton Pattern:** The `AudioEngine` is a singleton class exported as an instance.
+    *   *Rule:* Never instantiate `new AudioContext()` inside a React Component.
 
-## 1. Tech Stack
-*   **Language:** TypeScript (Strict Mode).
-*   **Framework:** React 19 (Hooks-based).
-*   **Build:** Vite.
-*   **Styling:** Tailwind CSS + Custom CSS for CRT effects/Animations.
-*   **Audio:** Native Web Audio API (No external synth libraries like Tone.js unless explicitly authorized).
+## 2. Architecture Patterns
+*   **Strict Typing:** `src/types.ts` is the Source of Truth.
+    *   Enums/Unions: Use String Unions (e.g., `type Waveform = 'sine' | 'square'`) instead of numeric Enums for readability.
+*   **Unidirectional Flow:**
+    *   UI Input -> React State -> `useEffect` -> `audioEngine.updateParam()`.
+    *   Audio Engine **never** updates React State directly (avoid circular loops).
+*   **Refs for Event Listeners:** When handling global mouse events (Knobs/Sliders), use `useRef` to track values inside closures to avoid stale state.
 
-## 2. Audio Engine Patterns
-*   **Singleton Access:** The `audioEngine` instance is exported directly. Do not wrap it in a React Context unless necessary for specific lifecycle management.
-*   **Param Scheduling:** Use `setValueAtTime`, `linearRampToValueAtTime`, or `exponentialRampToValueAtTime`. Never set `.value` directly during playback to avoid "zipper noise."
-*   **Clean Up:** While the synth is a single page, ensure `useEffect` hooks in visualizers (Oscilloscope) cancel their `requestAnimationFrame` on unmount.
+## 3. Visual & Audio Constraints
+*   **Tailwind:** Use Utility classes for layout.
+*   **CSS Modules/Global:** Use `index.css` only for complex animations (CRT flicker, scanlines) that Tailwind cannot handle easily.
+*   **Audio Nodes:**
+    *   Always use `setValueAtTime` or Ramps. Never set `.value` directly during playback (prevents zipper noise).
+    *   Cleanup: When stopping a note, disconnect nodes after the release phase is complete.
 
-## 3. Component Patterns
-*   **Knobs/Sliders:** Must handle `onMouseDown`, `window.addEventListener('mousemove')`, and `window.addEventListener('mouseup')` for drag behavior. Do not rely on HTML5 Drag and Drop API.
-*   **Math:** Use explicit normalized ranges (0.0 to 1.0) for internal component logic, then map to specific audio ranges (e.g., 20Hz - 20kHz) at the output stage or parent.
-
-## 4. Naming Conventions
-*   **Files:** PascalCase for Components (`TapeDeck.tsx`), camelCase for logic (`audioEngine.ts`).
-*   **Audio Nodes:** Suffix with `Node` (e.g., `filterNode`, `gainNode`) to distinguish from React state values.
-*   **Interfaces:** No `I` prefix. Just `SynthState`, `FilterParams`.
-
-## 5. Anti-Patterns (Forbidden)
-*   **Digital UI:** `alert()`, `confirm()`, standard `<select>` inputs.
-*   **Audio in Render:** Creating `new AudioContext()` or `new OscillatorNode()` inside a React Component body (must be in `useEffect` or the external service).
-*   **Magic Numbers:** Frequency ranges and gain values should be defined as constants or calculated via helper functions if complex.
+## 4. Anti-Patterns (Forbidden)
+*   **"Digital" UI:** Standard HTML `<input type="range">`, `<select>`, or Scrollbars. All controls must be custom.
+*   **Logic in Views:** Heavy math belongs in `audioEngine` or utility functions, not inside JSX or `useEffect`.
+*   **Any usage of:** `alert()`, `jquery`, `bootstrap`, or class-based React components.
