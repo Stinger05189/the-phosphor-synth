@@ -115,7 +115,7 @@ const Knob: React.FC<KnobProps> = ({
         <div className="absolute inset-[10%] rounded-full bg-neutral-800 border border-neutral-600/50 shadow-inner flex items-center justify-center">
             {/* Indicator */}
             <div 
-                className="absolute top-1 left-1/2 -translate-x-1/2 h-full w-full pointer-events-none"
+                className="absolute inset-0 pointer-events-none"
                 style={{ transform: `rotate(${rotation}deg)` }}
             >
                 <div className={`absolute top-[10%] left-1/2 -translate-x-1/2 bg-orange-500 rounded-full shadow-[0_0_5px_rgba(249,115,22,0.8)] ${indicatorSize[size]}`}></div>
@@ -127,7 +127,7 @@ const Knob: React.FC<KnobProps> = ({
       <div className={`absolute -bottom-6 bg-black/80 text-green-500 font-lcd text-xs px-1 border border-green-500/20 rounded pointer-events-none transition-opacity ${isDragging || 'group-hover:opacity-100 opacity-0'}`}>
         {value.toFixed(step < 1 ? 2 : 0)}{unit}
       </div>
-
+      
       {/* Help Note */}
       {showHelp && overlayNote && (
         <div className="absolute z-50 -top-8 -right-12 w-24 bg-yellow-200 text-black text-[10px] p-2 shadow-lg -rotate-3 font-handwritten leading-tight border border-yellow-300/50">
@@ -137,5 +137,4 @@ const Knob: React.FC<KnobProps> = ({
     </div>
   );
 };
-
 export default Knob;

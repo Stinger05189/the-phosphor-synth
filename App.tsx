@@ -1,15 +1,14 @@
 // Path: src/App.tsx
 
 import React, { useState, useEffect } from 'react';
-// [MODIFICATION: Imported LfoTarget/NoiseType for casting]
-import { INITIAL_SYNTH_STATE, SynthState, LfoTarget, NoiseType } from './types';
+import { INITIAL_SYNTH_STATE, SynthState, LfoTarget, NoiseType, TrackState, TransportState } from './types';
 import { audioEngine } from './services/audioEngine';
 import Knob from './components/Knob';
 import Slider from './components/Slider';
 import Switch from './components/Switch';
 import Oscilloscope from './components/Oscilloscope';
 import Keyboard from './components/Keyboard';
-import TapeDeck from './components/TapeDeck';
+import MultitrackConsole from './components/MultitrackConsole';
 
 const App: React.FC = () => {
   const [params, setParams] = useState<SynthState>(INITIAL_SYNTH_STATE);
@@ -17,7 +16,6 @@ const App: React.FC = () => {
   const [showHelp, setShowHelp] = useState(false);
   const [scopeMode, setScopeMode] = useState<'time' | 'xy'>('time');
 
-  // Update audio engine when params change
   useEffect(() => {
     if (power) {
         audioEngine.setParams(params);
@@ -26,14 +24,11 @@ const App: React.FC = () => {
 
   const togglePower = () => {
     if (!power) {
-        // Initialize Audio Context on user gesture
         audioEngine.init();
         audioEngine.playPowerOnSound();
         setPower(true);
     } else {
         setPower(false);
-        // We don't actually close ctx usually, just mute or stop rendering visual
-        // For this simulation, power off = visual off.
     }
   };
 
@@ -41,17 +36,46 @@ const App: React.FC = () => {
     setParams(prev => ({ ...prev, [section]: value }));
   };
 
-  const updateNestedParam = (section: 'tuning' | 'filter' | 'envelope' | 'delay' | 'lfo' | 'sourceMix' | 'noise', key: string, value: any) => {
+  const updateNestedParam = (section: any, key: string, value: any) => {
     setParams(prev => ({
         ...prev,
         [section]: {
-            ...prev[section as any], // TS Cast to satisfy dynamic key
+            ...prev[section as keyof SynthState] as any,
             [key]: value
         }
     }));
   };
 
-  // [MODIFICATION: Trig Button Handler]
+  // [MODIFICATION: Handlers for Multitrack]
+  const handleTrackChange = (id: number, key: keyof TrackState, value: any) => {
+    setParams(prev => ({
+        ...prev,
+        tracks: prev.tracks.map(t => {
+            if (t.id !== id) return t;
+            
+            // Logic: Only one track armed at a time?
+            if (key === 'isArmed' && value === true) {
+                 // Disarm others if we want strict behavior, or allow multi-arm?
+                 // Let's force single arm for simplicity in Phase 1
+            }
+            return { ...t, [key]: value };
+        }).map(t => {
+            // If we armed 'id', disarm others
+            if (key === 'isArmed' && value === true && t.id !== id) {
+                return { ...t, isArmed: false };
+            }
+            return t;
+        })
+    }));
+  };
+
+  const handleTransportChange = (key: keyof TransportState, value: any) => {
+    setParams(prev => ({
+        ...prev,
+        transport: { ...prev.transport, [key]: value }
+    }));
+  };
+
   const handleTrig = (on: boolean) => {
     if (on) audioEngine.triggerAttack('C3', 261.63, params);
     else audioEngine.triggerRelease('C3', params);
@@ -61,7 +85,7 @@ const App: React.FC = () => {
     <div className="w-screen h-screen bg-[#1a1a1a] flex flex-col items-center justify-center metal-texture font-sans overflow-hidden">
       
       {/* Main Chassis */}
-      <div className="relative w-full max-w-6xl aspect-[16/10] bg-[#222] rounded-lg shadow-[0_0_50px_rgba(0,0,0,0.8)] border-t border-white/10 border-b-8 border-black flex flex-col overflow-hidden">
+      <div className="relative w-full max-w-7xl h-auto max-h-[98vh] bg-[#222] rounded-lg shadow-[0_0_50px_rgba(0,0,0,0.8)] border-t border-white/10 border-b-8 border-black flex flex-col">
         
         {/* Screw heads */}
         <div className="absolute top-2 left-2 w-3 h-3 rounded-full bg-neutral-400 shadow-inner flex items-center justify-center"><div className="w-full h-px bg-neutral-600 rotate-45"></div></div>
@@ -69,8 +93,9 @@ const App: React.FC = () => {
         <div className="absolute bottom-2 left-2 w-3 h-3 rounded-full bg-neutral-400 shadow-inner flex items-center justify-center"><div className="w-full h-px bg-neutral-600 -rotate-45"></div></div>
         <div className="absolute bottom-2 right-2 w-3 h-3 rounded-full bg-neutral-400 shadow-inner flex items-center justify-center"><div className="w-full h-px bg-neutral-600 rotate-90"></div></div>
 
-        {/* --- ZONE A: TOP BAR (Logo, Power, Help) --- */}
-        <div className="h-16 flex items-center justify-between px-8 bg-black/20 border-b border-black/50">
+        {/* --- ZONE A: TOP BAR --- */}
+        {/* ... [Top Bar] ... */}
+        <div className="h-16 flex-none flex items-center justify-between px-8 bg-black/20 border-b border-black/50">
            <div className="flex items-center gap-4">
               <h1 className="text-neutral-300 font-panel text-2xl tracking-[0.2em] uppercase drop-shadow-md">
                  Phosphor <span className="text-green-500">Lab</span> <span className="text-xs align-top opacity-50">MK-2</span>
@@ -85,16 +110,15 @@ const App: React.FC = () => {
         </div>
 
         {/* --- ZONE B: MAIN RACK --- */}
-        <div className="flex-1 flex p-4 gap-4">
+        <div className="flex-1 flex p-4 gap-4 min-h-0">
             
-            {/* Left Col: Source & Modulation */}
+            {/* Left Col */}
             <div className="w-1/4 bg-neutral-800/50 rounded border border-neutral-700 p-4 flex flex-col gap-4 shadow-inner relative overflow-y-auto custom-scrollbar">
-                
+                {/* ... Content ... */}
                 {/* 1. OSCILLATOR SOURCE */}
                 <div className="border-b border-neutral-600 pb-4">
                     <h2 className="text-neutral-500 text-xs font-panel mb-2">Signal Source</h2>
                     
-                    {/* Waveforms */}
                     <div className="grid grid-cols-4 gap-1 mb-4">
                         {['sine', 'triangle', 'square', 'sawtooth'].map((w) => (
                             <button
@@ -104,7 +128,6 @@ const App: React.FC = () => {
                                     ${params.waveform === w ? 'bg-green-900/50 border-green-500 shadow-[0_0_8px_rgba(34,197,94,0.3)]' : 'bg-neutral-700'}
                                 `}
                             >
-                                {/* Icons (simplified for space) */}
                                 {w === 'sine' && <svg width="12" height="8" className="stroke-current text-white"><path d="M0,4 Q3,0 6,4 T12,4" fill="none" strokeWidth="1.5"/></svg>}
                                 {w === 'square' && <svg width="12" height="8" className="stroke-current text-white"><path d="M0,8 L0,0 L6,0 L6,8 L12,8" fill="none" strokeWidth="1.5"/></svg>}
                                 {w === 'triangle' && <svg width="12" height="8" className="stroke-current text-white"><path d="M0,8 L6,0 L12,8" fill="none" strokeWidth="1.5"/></svg>}
@@ -113,7 +136,6 @@ const App: React.FC = () => {
                         ))}
                     </div>
 
-                    {/* Tuning */}
                     <div className="flex justify-around mb-4">
                         <Knob label="Coarse" value={params.tuning.coarse} min={-24} max={24} step={1} onChange={(v) => updateNestedParam('tuning', 'coarse', v)} showHelp={showHelp} size="sm" />
                         <Knob label="Fine" value={params.tuning.fine} min={-50} max={50} step={1} size="sm" onChange={(v) => updateNestedParam('tuning', 'fine', v)} showHelp={showHelp} />
@@ -127,7 +149,6 @@ const App: React.FC = () => {
                         <Slider label="VCO" value={params.sourceMix.oscVolume} onChange={(v) => updateNestedParam('sourceMix', 'oscVolume', v)} showHelp={showHelp} overlayNote="Oscillator Level" />
                         <Slider label="NOISE" value={params.sourceMix.noiseVolume} onChange={(v) => updateNestedParam('sourceMix', 'noiseVolume', v)} showHelp={showHelp} overlayNote="Noise Generator Level" />
                         
-                        {/* Noise Color Switch */}
                         <div className="flex flex-col gap-2 items-center pb-2">
                              <span className="text-[8px] text-neutral-500 font-panel">COLOR</span>
                              <button onClick={() => updateNestedParam('noise', 'type', 'white')} className={`text-[9px] w-10 ${params.noise.type === 'white' ? 'text-green-400 font-bold' : 'text-neutral-600'}`}>WHITE</button>
@@ -140,7 +161,6 @@ const App: React.FC = () => {
                 <div className="flex-1">
                     <h2 className="text-neutral-500 text-xs font-panel mb-2 flex justify-between">
                         <span>L.F.O.</span>
-                        {/* LED Rate Indicator */}
                         <div className="w-2 h-2 rounded-full bg-green-500 animate-pulse" style={{ animationDuration: `${1/params.lfo.frequency}s` }}></div>
                     </h2>
                     
@@ -174,7 +194,6 @@ const App: React.FC = () => {
                 <div className="flex-1 min-h-[250px] relative">
                     <Oscilloscope isOn={power} type={scopeMode} />
                     
-                    {/* Scope Controls */}
                     <div className="absolute bottom-4 right-4 flex gap-2 z-30">
                         <button 
                             onClick={() => setScopeMode(scopeMode === 'time' ? 'xy' : 'time')} 
@@ -186,7 +205,7 @@ const App: React.FC = () => {
                 </div>
 
                 {/* Filter & Envelope Rack */}
-                <div className="h-48 bg-neutral-800/50 rounded border border-neutral-700 p-3 flex gap-4 shadow-inner">
+                <div className="h-48 flex-none bg-neutral-800/50 rounded border border-neutral-700 p-3 flex gap-4 shadow-inner">
                     
                     {/* Filter */}
                     <div className="w-1/3 border-r border-neutral-700 pr-4 flex flex-col items-center justify-center gap-2 relative">
@@ -228,19 +247,22 @@ const App: React.FC = () => {
                 </div>
             </div>
 
-            {/* Right Col: Output & Tape */}
+            {/* Right Col */}
             <div className="w-1/4 bg-neutral-800/50 rounded border border-neutral-700 p-4 flex flex-col gap-4 shadow-inner">
-                 <h2 className="text-neutral-500 text-xs font-panel border-b border-neutral-600 pb-1 mb-2">Delay & Tape</h2>
+                 <h2 className="text-neutral-500 text-xs font-panel border-b border-neutral-600 pb-1 mb-2">Effects & Record</h2>
                  
-                 {/* Delay */}
-                 <div className="flex flex-wrap justify-between gap-y-4 mb-4">
+                 <div className="flex flex-wrap justify-between gap-y-2 mb-2">
                      <Knob label="Time" value={params.delay.time} min={0} max={1} onChange={(v) => updateNestedParam('delay', 'time', v)} showHelp={showHelp} size="sm" />
                      <Knob label="Fdbk" value={params.delay.feedback} min={0} max={0.95} onChange={(v) => updateNestedParam('delay', 'feedback', v)} showHelp={showHelp} size="sm" />
                      <Knob label="Mix" value={params.delay.mix} min={0} max={0.5} onChange={(v) => updateNestedParam('delay', 'mix', v)} showHelp={showHelp} size="sm" />
                  </div>
 
-                 {/* Tape Deck */}
-                 <TapeDeck />
+                 <MultitrackConsole 
+                    tracks={params.tracks}
+                    transport={params.transport}
+                    onTrackChange={handleTrackChange}
+                    onTransportChange={handleTransportChange}
+                 />
 
                  <div className="mt-auto pt-4 border-t border-neutral-600 flex justify-center flex-col gap-4 items-center">
                     <Switch 
@@ -254,11 +276,9 @@ const App: React.FC = () => {
             </div>
         </div>
 
-        {/* --- ZONE C: KEYBOARD & TRIGGERS --- */}
-        <div className="relative">
+        {/* --- ZONE C: KEYBOARD --- */}
+        <div className="relative flex-none">
              <Keyboard params={params} />
-             
-             {/* [MODIFICATION: Added Drone/Trig Controls Overlay] */}
              <div className="absolute top-0 right-0 h-full w-48 bg-neutral-800 border-l border-neutral-600 p-2 flex items-center justify-around shadow-[-10px_0_20px_rgba(0,0,0,0.5)] z-20">
                 <Switch 
                     label="DRONE" 
@@ -283,7 +303,7 @@ const App: React.FC = () => {
 
       </div>
       
-      {/* Footer / Floor Reflection hint */}
+      {/* Footer */}
       <div className="w-full max-w-6xl h-4 bg-gradient-to-b from-black/50 to-transparent"></div>
     </div>
   );
